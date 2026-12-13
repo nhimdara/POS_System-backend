@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CustomerDisplayController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -27,6 +28,14 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::post('/orders', [OrderController::class, 'store']);
 
+    // KHQR / Bakong Payment routes
+    Route::get('/payments/config', [PaymentController::class, 'config']);
+    Route::post('/payments/khqr', [PaymentController::class, 'storeKhqr']);
+    Route::get('/payments/{payment}', [PaymentController::class, 'show']);
+    Route::post('/payments/{payment}/check', [PaymentController::class, 'checkStatus']);
+    Route::post('/payments/{payment}/cancel', [PaymentController::class, 'cancel']);
+    Route::post('/payments/{payment}/sandbox-confirm', [PaymentController::class, 'sandboxConfirm']);
+
     Route::get('/reports/summary', [ReportController::class, 'summary']);
     Route::get('/reports/top-products', [ReportController::class, 'topProducts']);
 
@@ -37,6 +46,8 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
         // Product management routes (Admin only)
         Route::post('/products', [ProductController::class, 'store']);
         Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::post('/products/{product}/image', [ProductController::class, 'uploadImage']);
+        Route::delete('/products/{product}/image', [ProductController::class, 'deleteImage']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
 
         // Category management routes (Admin only)

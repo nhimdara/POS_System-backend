@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ class OrderController extends Controller
             'items.*.options_note' => ['nullable', 'string', 'max:150'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['required', 'in:cash,khqr'],
+            'payment_id' => ['nullable', 'integer', 'exists:payments,id'],
             'cash_tendered' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0'],
         ]);
 
@@ -34,6 +36,20 @@ class OrderController extends Controller
         $cashier = $request->user();
 
         $order = DB::transaction(function () use ($data, $cashier): Order {
+            // 0. Idempotency: if a KHQR payment_id is already linked to an order, return it
+            $lockedPayment = null;
+            if (! empty($data['payment_id'])) {
+                $lockedPayment = Payment::lockForUpdate()->findOrFail((int) $data['payment_id']);
+                if ($lockedPayment->order_id !== null) {
+                    return Order::findOrFail($lockedPayment->order_id);
+                }
+                if ($lockedPayment->status !== 'paid') {
+                    throw ValidationException::withMessages([
+                        'payment_id' => "Payment is not confirmed yet (status: {$lockedPayment->status}).",
+                    ]);
+                }
+            }
+
             // 1. Serialize checkouts so two cashiers never get the same queue number
             DB::table('customer_display_state')->where('id', 1)->lockForUpdate()->first();
 
@@ -104,6 +120,16 @@ class OrderController extends Controller
                 }
                 $change = round($tendered - $total, 2);
             } else {
+                if (config('bakong.enabled', false) && ! $lockedPayment) {
+                    throw ValidationException::withMessages([
+                        'payment_id' => 'A verified Bakong KHQR payment is required when live KHQR mode is enabled.',
+                    ]);
+                }
+                if ($lockedPayment && abs((float) $lockedPayment->amount - $total) > 0.01) {
+                    throw ValidationException::withMessages([
+                        'payment_id' => 'Verified payment amount does not match the order total.',
+                    ]);
+                }
                 $tendered = null;
                 $change = 0.0;
             }
@@ -130,6 +156,11 @@ class OrderController extends Controller
             ]);
             $order->items()->createMany($orderItems);
 
+            // 7b. Link verified payment record to this order (idempotent)
+            if ($lockedPayment) {
+                $lockedPayment->update(['order_id' => $order->id]);
+            }
+
             // 8. Deduct stock
             foreach ($quantitiesByProduct as $pid => $qty) {
                 $products->get($pid)?->decrement('stock_qty', $qty);
@@ -147,7 +178,7 @@ class OrderController extends Controller
             return $order;
         });
 
-        return response()->json($order->load('user', 'items.product'), 201);
+        return response()->json($order->load('user', 'items.product', 'payment'), 201);
     }
 
     /**
@@ -197,7 +228,7 @@ class OrderController extends Controller
      */
     public function show(Order $order): JsonResponse
     {
-        return response()->json($order->load('user', 'items.product'));
+        return response()->json($order->load('user', 'items.product', 'payment'));
     }
 
     /**
@@ -218,8 +249,9 @@ class OrderController extends Controller
             }
 
             $lockedOrder->update(['status' => 'voided']);
+            $lockedOrder->payment()->where('status', 'paid')->update(['status' => 'refunded']);
 
-            return response()->json($lockedOrder->load('user', 'items.product'));
+            return response()->json($lockedOrder->load('user', 'items.product', 'payment'));
         });
     }
 }

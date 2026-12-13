@@ -40,6 +40,7 @@ class CustomerDisplayController extends Controller
             'cart_json.*.quantity' => ['required', 'integer', 'min:1'],
             'cart_json.*.unit_price' => ['required', 'numeric', 'min:0'],
             'cart_json.*.options_note' => ['nullable', 'string', 'max:150'],
+            'cart_json.*.image_url' => ['nullable', 'string', 'max:500'],
             'total_usd' => ['required', 'numeric', 'min:0'],
         ]);
 

@@ -12,6 +12,13 @@ use Illuminate\Database\Eloquent\Model;
     'total_usd',
     'total_khr',
     'queue_number',
+    'payment_method',
+    'qr_string',
+    'bill_number',
+    'expires_at',
+    'currency',
+    'is_sandbox',
+    'payment_status',
 ])]
 class CustomerDisplayState extends Model
 {
@@ -33,6 +40,8 @@ class CustomerDisplayState extends Model
             'total_usd' => 'decimal:2',
             'total_khr' => 'integer',
             'queue_number' => 'integer',
+            'expires_at' => 'datetime',
+            'is_sandbox' => 'boolean',
         ];
     }
 }

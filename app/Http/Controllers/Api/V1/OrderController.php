@@ -172,6 +172,13 @@ class OrderController extends Controller
                 'total_usd' => $total,
                 'total_khr' => $totalKhr,
                 'queue_number' => $queue,
+                'payment_method' => $data['payment_method'],
+                'qr_string' => null,
+                'bill_number' => null,
+                'expires_at' => null,
+                'currency' => 'USD',
+                'is_sandbox' => false,
+                'payment_status' => 'paid',
                 'updated_at' => now(),
             ]);
 

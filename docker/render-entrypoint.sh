@@ -34,6 +34,16 @@ mkdir -p \
 
 chown -R www-data:www-data storage bootstrap/cache
 
+# Ensure SQLite database file exists when using sqlite
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+    SQLITE_PATH="${DB_DATABASE:-database/database.sqlite}"
+    if [ "${SQLITE_PATH}" != ":memory:" ]; then
+        mkdir -p "$(dirname "${SQLITE_PATH}")"
+        touch "${SQLITE_PATH}"
+        chown www-data:www-data "${SQLITE_PATH}"
+    fi
+fi
+
 # Ensure public/storage symlink points to the container path
 if [ ! -L public/storage ]; then
     echo "[entrypoint] Creating storage symlink"
@@ -48,7 +58,21 @@ php artisan view:cache || { echo "[entrypoint] WARNING: view:cache failed"; php 
 
 # Run database migrations automatically when enabled (default: true on Render)
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
-    echo "[entrypoint] Running database migrations (DB_CONNECTION=${DB_CONNECTION:-not set})..."
+    DB_CONN="${DB_CONNECTION:-sqlite}"
+    echo "[entrypoint] DB config: DB_CONNECTION=${DB_CONN}, DB_URL=$([ -n "${DB_URL:-}" ] && echo 'set' || echo 'not set'), DB_HOST=${DB_HOST:-not set}"
+
+    if [ "${DB_CONN}" = "pgsql" ] && [ -z "${DB_URL:-}" ] && { [ -z "${DB_HOST:-}" ] || [ "${DB_HOST}" = "127.0.0.1" ] || [ "${DB_HOST}" = "localhost" ]; }; then
+        echo "[entrypoint] ERROR: DB_CONNECTION=pgsql, but neither DB_URL/DATABASE_URL nor a remote DB_HOST is set."
+        echo "[entrypoint] Render does not run PostgreSQL inside the web container (127.0.0.1:5432 will always fail)."
+        echo "[entrypoint] Fix in Render Dashboard -> Environment:"
+        echo "[entrypoint]   1. Create/open your Render PostgreSQL database."
+        echo "[entrypoint]   2. Copy its 'Internal Database URL'."
+        echo "[entrypoint]   3. Add env var DB_URL=<Internal Database URL> (or DATABASE_URL=<Internal Database URL>)."
+        echo "[entrypoint]   (Alternatively, set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD from your DB.)"
+        exit 1
+    fi
+
+    echo "[entrypoint] Running database migrations..."
     MAX_RETRIES=5
     RETRY_DELAY=3
     for i in $(seq 1 "${MAX_RETRIES}"); do

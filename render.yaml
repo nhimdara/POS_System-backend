@@ -1,0 +1,69 @@
+services:
+  - type: web
+    name: pos-system-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: "Roast & Till POS"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: pos-system-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: RUN_SEEDER
+        value: "false"
+      - key: BAKONG_ENABLED
+        value: "false"
+      - key: BAKONG_ENV
+        value: sandbox
+      - key: BAKONG_SANDBOX_MODE
+        value: "true"
+      - key: BAKONG_API_BASE_URL
+        value: https://api-bakong.nbc.gov.kh/v1
+      - key: BAKONG_API_TOKEN
+        sync: false
+      - key: BAKONG_MERCHANT_ACCOUNT_ID
+        value: roast_till@dev
+      - key: BAKONG_MERCHANT_NAME
+        value: "Roast & Till Coffee"
+      - key: BAKONG_MERCHANT_CITY
+        value: "Phnom Penh"
+      - key: BAKONG_CURRENCY
+        value: USD
+      - key: BAKONG_QR_TTL_SECONDS
+        value: "300"
+      - key: EXCHANGE_RATE_KHR
+        value: "4100"
+
+databases:
+  - name: pos-system-db
+    plan: free
+    databaseName: pos_system
+    user: pos_user

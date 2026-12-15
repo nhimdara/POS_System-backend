@@ -1,0 +1,56 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pos-system-backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: "Roast & Till POS"
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env (run php artisan key:generate --show)}
+      APP_URL: http://localhost:8000
+      PORT: "8000"
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: pos_system
+      DB_USERNAME: pos_user
+      DB_PASSWORD: pos_password
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: "false"
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: local
+      RUN_MIGRATIONS: "true"
+      RUN_SEEDER: "true"
+      BAKONG_ENABLED: "false"
+      BAKONG_ENV: sandbox
+      BAKONG_SANDBOX_MODE: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    container_name: pos-system-db
+    environment:
+      POSTGRES_DB: pos_system
+      POSTGRES_USER: pos_user
+      POSTGRES_PASSWORD: pos_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pos_user -d pos_system"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

@@ -1,0 +1,13 @@
+{
+  "name": "pos-realtime-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node --env-file=../.env.local subscribe-demo.mjs",
+    "seal": "node --env-file=../.env.local seal-server.mjs"
+  },
+  "dependencies": {
+    "@neon/realtime": "latest",
+    "ws": "^8.18.0"
+  }
+}

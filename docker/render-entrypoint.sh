@@ -73,14 +73,30 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     fi
 
     echo "[entrypoint] Running database migrations..."
+    # Neon PgBouncer (-pooler) can abort DDL transactions during Laravel migrations (SQLSTATE[25P02]).
+    # Automatically use the direct (unpooled) host for migrations when DB_URL contains "-pooler.".
+    MIGRATE_DB_URL="${DB_URL:-}"
+    if [[ "${MIGRATE_DB_URL}" == *"-pooler."* ]]; then
+        MIGRATE_DB_URL="${MIGRATE_DB_URL/-pooler./.}"
+        echo "[entrypoint] Using direct (unpooled) Neon connection for migrations."
+    fi
+
     MAX_RETRIES=5
     RETRY_DELAY=3
     for i in $(seq 1 "${MAX_RETRIES}"); do
-        if php artisan migrate --force --no-interaction; then
+        if [ -n "${MIGRATE_DB_URL}" ]; then
+            DB_URL="${MIGRATE_DB_URL}" php artisan config:clear >/dev/null 2>&1 || true
+            if DB_URL="${MIGRATE_DB_URL}" php artisan migrate --force --no-interaction; then
+                php artisan config:cache >/dev/null 2>&1 || true
+                echo "[entrypoint] Migrations completed successfully."
+                break
+            fi
+        elif php artisan migrate --force --no-interaction; then
             echo "[entrypoint] Migrations completed successfully."
             break
         fi
         if [ "${i}" -eq "${MAX_RETRIES}" ]; then
+            php artisan config:cache >/dev/null 2>&1 || true
             echo "[entrypoint] ERROR: Database migrations failed after ${MAX_RETRIES} attempts."
             echo "[entrypoint] Check DB_CONNECTION, DB_URL/DATABASE_URL, and that the database is reachable."
             exit 1
